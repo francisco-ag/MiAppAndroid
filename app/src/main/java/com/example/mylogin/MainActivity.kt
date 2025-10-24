@@ -4,6 +4,7 @@ import ads_mobile_sdk.h6
 import android.R.attr.navigationIcon
 import android.R.attr.title
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,9 +23,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,12 +39,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.mylogin.model.Usuario
 import com.example.mylogin.ui.theme.MyLoginTheme
+import com.example.mylogin.network.RetrofitClient
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 
 
 class MainActivity : ComponentActivity() {
@@ -83,8 +93,9 @@ fun AppNavegacion(){
                     navController.navigate("detalle/$mensaje")
                 },
                 onLogout =  {
-                    navController.popBackStack("login",inclusive = false)
-                }
+                    navController.popBackStack("login",inclusive = false,)
+                },
+                navController
             )
         }
 
@@ -99,6 +110,14 @@ fun AppNavegacion(){
                 onBack = {navController.popBackStack()}
             )
         }
+
+        composable("insertar") {
+            //PantallaInsertar()
+        }
+        composable("ver") {
+            PantallaVer()
+        }
+
     }
 }
 
@@ -164,7 +183,8 @@ fun PantallaLogin( onLoginSuccess : (String)-> Unit ){
 fun PantallaBienvenida(
     nombre : String,
     onItemClick : (String) -> Unit,
-    onLogout : () -> Unit
+    onLogout : () -> Unit,
+    navController: NavHostController
 ){
 
     val mensajes = listOf(
@@ -232,9 +252,23 @@ fun PantallaBienvenida(
             }
         }
 
+        Button(onClick = { navController.navigate("insertar") }) {
+            Icon(Icons.Default.Add, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Insertar registro")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(onClick = { navController.navigate("ver") }) {
+            Icon(Icons.Default.List, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Ver registros")
+        }
 
     }
 }
+
 
 @Composable
 fun PantallaDetalle(
@@ -251,6 +285,80 @@ fun PantallaDetalle(
             mensaje,
             style = MaterialTheme.typography.bodyLarge
         )
+    }
+}
+
+//@Composable
+//fun PantallaInsertar(){
+//    var nombre by remember { mutableStateOf(TextFieldValue("")) }
+//    var email by remember { mutableStateOf(TextFieldValue("")) }
+//    var mensaje by remember { mutableStateOf("") }
+//
+//    Column(
+//        modifier = Modifier.fillMaxSize().padding(24.dp),
+//        verticalArrangement = Arrangement.Center,
+//        horizontalAlignment = Alignment.CenterHorizontally
+//    ) {
+//        Text("Insertar Usuario", style = MaterialTheme.typography.headlineMedium)
+//        Spacer(modifier = Modifier.height(12.dp))
+//        TextField(value = nombre, onValueChange = { nombre = it }, label = { Text("Nombre") })
+//        Spacer(modifier = Modifier.height(12.dp))
+//        TextField(value = email, onValueChange = { email = it }, label = { Text("Email") })
+//        Spacer(modifier = Modifier.height(24.dp))
+//
+//        Button(onClick = {
+//            val call = RetrofitClient.instance.insertarUsuario(nombre.text, email.text)
+//            call.enqueue(object : Callback<String> {
+//                override fun onResponse(call: Call<String>, response: Response<String>) {
+//                    mensaje = "Insertado correctamente"
+//                }
+//
+//                override fun onFailure(call: Call<String>, t: Throwable) {
+//                    mensaje = "Error: ${t.message}"
+//                }
+//            })
+//        }) {
+//            Text("Guardar")
+//        }
+//
+//        Spacer(modifier = Modifier.height(12.dp))
+//        Text(mensaje)
+//    }
+//}
+
+
+@Composable
+fun PantallaVer(){
+    var usuarios by remember { mutableStateOf<List<Usuario>>(emptyList()) }
+
+
+    LaunchedEffect(Unit) {
+        val call = RetrofitClient.instance.obtenerUsuarios()
+        Log.d("Retrofit", "Cargando usuarios...")
+
+        call.enqueue(object : Callback<List<Usuario>> {
+
+            override fun onResponse(call: Call<List<Usuario>>, response: Response<List<Usuario>>) {
+                if (response.isSuccessful) {
+                    Log.d("Retrofit", "Respuesta exitosa: ${response.body()}")
+                    usuarios = response.body() ?: emptyList()
+                    println("✅ Recibidos: ${usuarios.size} usuarios")
+                } else {
+                    Log.e("Retrofit", "Error en respuesta: ${response.code()}")
+                    println("❌ Error HTTP ${response.code()}")
+                }
+            }
+
+            override fun onFailure(call: Call<List<Usuario>>, t: Throwable) {
+                usuarios = emptyList()
+            }
+        })
+    }
+
+    LazyColumn {
+        items(usuarios) { u ->
+            Text("${u.nombre} - ${u.email}")
+        }
     }
 }
 
