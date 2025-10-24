@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.mylogin.ui.theme.MyLoginTheme
 
 
@@ -44,104 +50,128 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MyLoginTheme {
-                PantallaLogin()
-
+                //PantallaLogin()
+                AppNavegacion()
             }
         }
     }
 }
 
-
 @Composable
-fun PantallaLogin(){
-    var usuario  by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var mensaje  by remember { mutableStateOf("") }
+fun AppNavegacion(){
+    val navController = rememberNavController()
 
-    var loggedIn by remember { mutableStateOf(false) }
-
-    if(loggedIn) {
-        PantallaBienvenida(usuario)
-
-    }else{
-        Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment =  Alignment.CenterHorizontally
-        ){
-            Text(
-                "Iniciar Sesión",
-                style = MaterialTheme.typography.headlineMedium
+    NavHost(navController = navController, startDestination = "login"){
+        composable("login"){
+            PantallaLogin(
+                onLoginSuccess = {
+                    usuario -> navController.navigate("bienvenida/$usuario")
+                }
             )
+        }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            TextField(
-                value = usuario,
-                onValueChange = { usuario = it},
-                label = {Text("Ingresa nombre de usuario")},
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            TextField(
-                value = password,
-                onValueChange = { password = it},
-                label = {Text("Ingresa Contraseña")},
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(25.dp))
-
-            Button(
-                onClick = {
-                    if (usuario == "Francisco" && password == "1234"){
-                        loggedIn = true
-                    }else{
-                        mensaje = "Usuario o contraseña Incorrecta"
-                    }
+        composable (
+            route = "bienvenida/{usuario}",
+            arguments = listOf(navArgument("usuario") {type = NavType.StringType})
+        ) {
+            backStackEntry ->
+            val usuario = backStackEntry.arguments?.getString("usuario") ?:""
+            PantallaBienvenida(
+                nombre = usuario,
+                onItemClick = {
+                    mensaje ->
+                    navController.navigate("detalle/$mensaje")
                 },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Iniciar Sesión")}
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                mensaje ,
-                color = Color.Red
+                onLogout =  {
+                    navController.popBackStack("login",inclusive = false)
+                }
             )
+        }
 
+        composable(
+            route = "detalle/{mensaje}",
+            arguments = listOf(navArgument("mensaje") {type = NavType.StringType})
+        ){
+            backStackEntry ->
+            val mensaje = backStackEntry.arguments?.getString("mensaje") ?:""
+            PantallaDetalle(
+                mensaje = mensaje,
+                onBack = {navController.popBackStack()}
+            )
         }
     }
 }
 
 @Composable
-fun PantallaBienvenida(nombre : String){
+fun PantallaLogin( onLoginSuccess : (String)-> Unit ){
+    var usuario  by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var mensaje  by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment =  Alignment.CenterHorizontally
+    ){
+        Text(
+            "Iniciar Sesión",
+            style = MaterialTheme.typography.headlineMedium
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        TextField(
+            value = usuario,
+            onValueChange = { usuario = it},
+            label = {Text("Ingresa nombre de usuario")},
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        TextField(
+            value = password,
+            onValueChange = { password = it},
+            label = {Text("Ingresa Contraseña")},
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(25.dp))
+
+        Button(
+            onClick = {
+                if (usuario == "Francisco" && password == "1234"){
+                    onLoginSuccess(usuario)
+                }else{
+                    mensaje = "Usuario o contraseña Incorrecta"
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Iniciar Sesión")}
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            mensaje ,
+            color = Color.Red
+        )
+    }
+
+}
+
+@Composable
+fun PantallaBienvenida(
+    nombre : String,
+    onItemClick : (String) -> Unit,
+    onLogout : () -> Unit
+){
 
     val mensajes = listOf(
         "Mensaje 1 : Bienvenido a la app",
         "Mensaje 2 : Revisa Notificaciones",
         "Mensaje 3 : Configura tu perfil",
-        "Mensaje 4 : Cierra sesión al terminar",
-        "Mensaje 1 : Bienvenido a la app",
-        "Mensaje 2 : Revisa Notificaciones",
-        "Mensaje 3 : Configura tu perfil",
-        "Mensaje 4 : Cierra sesión al terminar",
-        "Mensaje 1 : Bienvenido a la app",
-        "Mensaje 2 : Revisa Notificaciones",
-        "Mensaje 3 : Configura tu perfil",
-        "Mensaje 4 : Cierra sesión al terminar",
-        "Mensaje 1 : Bienvenido a la app",
-        "Mensaje 2 : Revisa Notificaciones",
-        "Mensaje 3 : Configura tu perfil",
-        "Mensaje 4 : Cierra sesión al terminar",
-        "Mensaje 1 : Bienvenido a la app",
-        "Mensaje 2 : Revisa Notificaciones",
-        "Mensaje 3 : Configura tu perfil",
         "Mensaje 4 : Cierra sesión al terminar"
-
     )
 
     Column(
@@ -154,7 +184,11 @@ fun PantallaBienvenida(nombre : String){
             style = MaterialTheme.typography.headlineLarge
         )
         Spacer(modifier = Modifier.height(12.dp))
-        Text("Has iniciado Sesion Correctamente")
+        TextButton(
+            onClick = onLogout
+        ){
+            Text("Cerrar Sesión", color = Color.Blue)
+        }
         Spacer(modifier = Modifier.height(24.dp))
 
         LazyColumn (
@@ -162,15 +196,10 @@ fun PantallaBienvenida(nombre : String){
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ){
             items(mensajes){ mensaje ->
-//                Text(
-//                    text = mensaje,
-//                    style = MaterialTheme.typography.bodyMedium,
-//                    modifier = Modifier
-//                        .background(Color.Yellow)
-//                        .padding(8.dp)
-//                )
                   Card(
-                      modifier = Modifier.fillMaxWidth(),
+                      modifier = Modifier
+                          .fillMaxWidth()
+                          .clickable{ onItemClick(mensaje)},
                       shape = RoundedCornerShape(8.dp),
                       colors = CardDefaults.cardColors(
                           containerColor = Color.LightGray
@@ -207,6 +236,25 @@ fun PantallaBienvenida(nombre : String){
     }
 }
 
+@Composable
+fun PantallaDetalle(
+    mensaje : String,
+    onBack  : () -> Unit
+){
+    Column (
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Top,
+        horizontalAlignment =  Alignment.CenterHorizontally
+    )
+    {
+        Text(
+            mensaje,
+            style = MaterialTheme.typography.bodyLarge
+        )
+    }
+}
+
+
 @Preview(showBackground = true)
 @Composable
 fun myPreview(){
@@ -214,8 +262,7 @@ fun myPreview(){
         Surface {
             // Cambiar aqui por la funcion
             // Composable que necesites ver
-
-            PantallaBienvenida("Francisco")
+            //PantallaBienvenida("Admin", "","")
         }
     }
 }
