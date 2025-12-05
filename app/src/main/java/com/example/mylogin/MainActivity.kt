@@ -4,6 +4,7 @@ import ads_mobile_sdk.h6
 import android.R.attr.navigationIcon
 import android.R.attr.title
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,14 +35,37 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.mylogin.ui.theme.MyLoginTheme
+
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
+import retrofit2.converter.gson.GsonConverterFactory
+
+import com.example.mylogin.PokemonResponse
+import com.example.mylogin.PokeApiService
+
+import coil.compose.AsyncImage
+
+//    @Author : Jose Francisco Amado Guzman
+//    @Description : En este proyecto esta mi app
+//    para consumir una API de Pokemoon
+
+// _,-._
+/// \_/ \
+//>-(_)-<    hjw
+//\_/ \_/
+//  `-'
+
 
 
 class MainActivity : ComponentActivity() {
@@ -84,7 +109,8 @@ fun AppNavegacion(){
                 },
                 onLogout =  {
                     navController.popBackStack("login",inclusive = false)
-                }
+                },
+                navController = navController
             )
         }
 
@@ -99,6 +125,12 @@ fun AppNavegacion(){
                 onBack = {navController.popBackStack()}
             )
         }
+
+        composable("pokeapi"){
+            PokePantalla()
+        }
+
+
     }
 }
 
@@ -164,7 +196,8 @@ fun PantallaLogin( onLoginSuccess : (String)-> Unit ){
 fun PantallaBienvenida(
     nombre : String,
     onItemClick : (String) -> Unit,
-    onLogout : () -> Unit
+    onLogout : () -> Unit,
+    navController: androidx.navigation.NavHostController
 ){
 
     val mensajes = listOf(
@@ -232,6 +265,13 @@ fun PantallaBienvenida(
             }
         }
 
+        Button(
+            onClick = { navController.navigate("pokeapi")},
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("PokeApi")
+        }
+
 
     }
 }
@@ -254,6 +294,105 @@ fun PantallaDetalle(
     }
 }
 
+
+@Composable
+fun PokePantalla() {
+    var pokemonName by remember { mutableStateOf("") }
+    var pokemonImageUrl by remember { mutableStateOf("") }
+    var searchText by remember { mutableStateOf("") }
+    var mensaje by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Top,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "Consulta Pokémon",
+            style = MaterialTheme.typography.headlineMedium,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        TextField(
+            value = searchText,
+            onValueChange = { searchText = it },
+            label = { Text("Nombre del Pokémon") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = {
+                if (searchText.isNotBlank()) {
+                    val call = RetrofitPokeClient.instance.getPokemon(searchText.lowercase())
+                    try {
+                        call.enqueue(object : Callback<PokemonResponse> {
+                            override fun onResponse(
+                                call: Call<PokemonResponse>,
+                                response: Response<PokemonResponse>
+                            ) {
+                                if (response.isSuccessful && response.body() != null) {
+                                    val pokemon = response.body()!!
+                                    pokemonName = pokemon.name
+                                    pokemonImageUrl = pokemon.sprites.front_default ?: ""
+                                    mensaje = ""
+                                } else {
+                                    pokemonName = ""
+                                    pokemonImageUrl = ""
+                                    mensaje = "Pokémon no encontrado"
+                                }
+                            }
+
+                            override fun onFailure(call: Call<PokemonResponse>, t: Throwable) {
+                                pokemonName = ""
+                                pokemonImageUrl = ""
+                                mensaje = "Error: ${t.localizedMessage}"
+                                Log.e("PokeAPI", "Error: ", t)
+                            }
+                        })
+                    } catch (e: Exception) {
+                        mensaje = "Error inesperado: ${e.localizedMessage}"
+                        Log.e("PokeAPI", "Excepción: ", e)
+                    }
+                } else {
+                    mensaje = "Escribe un nombre primero"
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Buscar Pokémon")
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        if (pokemonName.isNotEmpty()) {
+            Text("Nombre: ${pokemonName.replaceFirstChar { it.uppercase() }}")
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (pokemonImageUrl.isNotEmpty()) {
+            AsyncImage(
+                model = pokemonImageUrl,
+                contentDescription = "Imagen de Pokémon",
+                modifier = Modifier.size(150.dp)
+            )
+        }
+
+        if (mensaje.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(mensaje, color = MaterialTheme.colorScheme.error)
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+    }
+}
 
 @Preview(showBackground = true)
 @Composable
